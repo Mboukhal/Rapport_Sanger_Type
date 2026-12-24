@@ -417,7 +417,7 @@ function analysisMarkup(group) {
         <span class="analysis-part">
           <span class="analysis-text">(NM_</span>
           ${derived("result_nm")}
-          <span class="analysis-text">) :c.</span>${derived("result_c")}
+          <span class="analysis-text">) :c.</span>${derived("conclusion_c")}
         </span>
         <span class="analysis-text">détectée dans l’échantillon analysé</span>
         ${input("result_sample")}

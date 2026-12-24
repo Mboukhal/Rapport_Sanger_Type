@@ -1,0 +1,48 @@
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+target/
+Cargo.lock.bak
+
+# Windows cross-build toolchain (installed by `make setup-win`, ~600 MB)
+.toolchain/
+.tauri-bin/
+
+# Packaged artefacts (`make build-win`, `make bundle`)
+dist/
+build/
+*.AppImage
+*.deb
+*.rpm
+*.dmg
+*.msi
+*.exe
+*.nsis.zip
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+.pytest_cache/
+
+# Generated reports
+Rapport Sanger - *.pdf
+Rapport Sanger.pdf
+!resources/Rapport Sanger Type.pdf
+
+# Local dev-server logs
+*.log
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Local environment overrides
+.env
+.env.local
+*.local
