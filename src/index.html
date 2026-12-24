@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rapport Sanger</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body data-signals="{status: '', kind: '', templateName: '', fields: [], groups: [], busy: false, output: '', outputName: ''}">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <img
+          class="report-logo"
+          src="assets/header.png"
+          alt="HUB de Médecine de Précision — Fondation Mohammed VI des Sciences et de la Santé"
+        />
+        <button
+          type="button"
+          class="button"
+          data-on-click="resetFields()"
+          data-attr:disabled="$busy"
+          title="Effacer tous les champs"
+        >
+          Réinitialiser
+        </button>
+      </div>
+    </header>
+
+    <main class="app">
+      <div class="report-heading">
+        <h1 class="report-title">Rapport Sanger Type</h1>
+        <p class="subtitle">
+          Remplissez les champs du modèle puis générez le rapport PDF.
+        </p>
+      </div>
+
+      <p
+        class="status"
+        data-text="$status"
+        data-class="{ok: $kind === 'ok', error: $kind === 'error', busy: $busy}"
+        role="status"
+        aria-live="polite"
+      ></p>
+
+      <div class="fields" data-show="$fields.length > 0" style="display: none" data-dev-persist></div>
+
+      <section class="footer" data-show="$fields.length > 0" style="display: none">
+        <div class="footer-info">
+          <span data-text="$fields.length + ' champs dans le modèle'"></span>
+        </div>
+        <button
+          type="button"
+          class="button primary"
+          data-on-click="generate()"
+          data-attr:disabled="$busy"
+        >
+          Générer le rapport PDF
+        </button>
+        <button
+          type="button"
+          class="button"
+          data-show="$output"
+          style="display: none"
+          data-on-click="openOutput()"
+        >
+          Ouvrir le PDF
+        </button>
+      </section>
+
+      <p class="output" data-show="$output" style="display: none">
+        <span data-text="'Enregistré : ' + $output"></span>
+      </p>
+    </main>
+  </body>
+</html>
