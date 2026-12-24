@@ -84,9 +84,9 @@ pub fn template_fields() -> Vec<Field> {
         Field::text("patient_name", "Patient", "Nom et prénom"),
         Field::text("patient_id", "Patient", "ID patient"),
         Field::date("patient_birth", "Patient", "Date de naissance"),
-        Field::date("collection_date", "Patient", "Date de prélèvement"),
+        Field::today("collection_date", "Patient", "Date de prélèvement"),
         Field::text("clinician", "Patient", "Médecin prescripteur"),
-        Field::date("result_date", "Patient", "Date de sortie du résultat"),
+        Field::today("result_date", "Patient", "Date de sortie du résultat"),
         Field::text("sample_type", "Analyse", "Type de prélèvement"),
         Field::text("indication", "Analyse", "Indication"),
         Field::text(
@@ -856,6 +856,30 @@ fn image_command(name: &str, slot: &ImageSlot, pixel_width: u32, pixel_height: u
     .into_bytes()
 }
 
+/// Draws the « x / n » page indicator, centred in the bottom margin.
+fn page_number_command(page: u32, total: u32) -> Vec<u8> {
+    const PAGE_WIDTH: f32 = 595.32;
+    // Below the template's HGVS note (baseline ~48), inside the bottom margin.
+    const BASELINE_Y: f32 = 22.0;
+    const SIZE: f32 = 9.0;
+    let text = format!("{page} / {total}");
+    let bytes = winansi(&text);
+    let width = SANS_METRICS.width(&bytes, SIZE);
+    let x = (PAGE_WIDTH - width) / 2.0;
+    let mut out = Vec::new();
+    draw_text(
+        &mut out,
+        &SANS_METRICS,
+        SANS_FONT,
+        SIZE,
+        x,
+        BASELINE_Y,
+        PAGE_WIDTH - 40.0,
+        &text,
+    );
+    out
+}
+
 fn cross_command(box_: (f32, f32, f32, f32)) -> Vec<u8> {
     let (x, y, width, height) = box_;
     let margin = 3.5;
@@ -1067,6 +1091,17 @@ pub fn build(template: &[u8], values: &[FieldValue]) -> Result<Vec<u8>, String> 
         SERIF_BOLD_FONT,
         Object::Dictionary(font_dictionary("Times-Bold", &TIMES_BOLD_WIDTHS)),
     )?;
+    // The page indicator is drawn on every page, so pages 2 and 3 need the
+    // sans font too.
+    for page_id in [page2, page3] {
+        add_resource(
+            &mut doc,
+            page_id,
+            "Font",
+            SANS_FONT,
+            Object::Dictionary(font_dictionary("Helvetica", &HELVETICA_WIDTHS)),
+        )?;
+    }
 
     let mut work1 = content1.clone();
     let mut commands1: Vec<u8> = Vec::new();
@@ -1283,6 +1318,14 @@ pub fn build(template: &[u8], values: &[FieldValue]) -> Result<Vec<u8>, String> 
     };
     if let Some(command) = validation_command {
         page_commands.entry(3).or_default().extend(command);
+    }
+
+    // --- Page indicator « x / 3 » in the bottom margin ---
+    for page_number in 1..=3u32 {
+        page_commands
+            .entry(page_number)
+            .or_default()
+            .extend(page_number_command(page_number, 3));
     }
 
     // --- Write modified content streams ---

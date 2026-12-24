@@ -260,13 +260,19 @@ const TARGET_COPIES = {
   },
 };
 
-/** Updates one RÉSULTAT/CONCLUSION label (plain text, updated live). */
+/**
+ * Updates every RÉSULTAT/CONCLUSION label carrying this id (plain text,
+ * updated live). The same value can be shown twice, e.g. `:c.` in RÉSULTAT
+ * and `La mutation c` in CONCLUSION.
+ */
 function setLabel(id, value) {
-  const label = document.querySelector(`[data-derived="${CSS.escape(id)}"]`);
-  if (!label) return false;
-  label.dataset.value = value;
-  label.textContent = value || "………";
-  label.classList.toggle("is-empty", !value);
+  const labels = document.querySelectorAll(`[data-derived="${CSS.escape(id)}"]`);
+  if (labels.length === 0) return false;
+  for (const label of labels) {
+    label.dataset.value = value;
+    label.textContent = value || "………";
+    label.classList.toggle("is-empty", !value);
+  }
   return true;
 }
 

@@ -29,6 +29,13 @@ impl Field {
         Self::new(id, group, label, "date", true)
     }
 
+    /// Date field pre-filled with today's date (day-first `JJ-MM-AAAA`).
+    pub fn today(id: &str, group: &str, label: &str) -> Self {
+        let mut field = Self::new(id, group, label, "date", true);
+        field.value = today_dash();
+        field
+    }
+
     pub fn image(id: &str, group: &str, label: &str) -> Self {
         Self::new(id, group, label, "image", true)
     }
@@ -50,6 +57,30 @@ impl Field {
             options: Vec::new(),
         }
     }
+}
+
+/// Today's date, day-first (`15-10-2026`), from the system clock.
+pub fn today_dash() -> String {
+    let days = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| (elapsed.as_secs() / 86_400) as i64)
+        .unwrap_or(0);
+    let (year, month, day) = civil_from_days(days);
+    format!("{day:02}-{month:02}-{year:04}")
+}
+
+/// Howard Hinnant's `civil_from_days`: days since 1970-01-01 to (y, m, d).
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097; // [0, 146096]
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
+    let mp = (5 * doy + 2) / 153; // [0, 11]
+    let d = doy - (153 * mp + 2) / 5 + 1; // [1, 31]
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }; // [1, 12]
+    (if m <= 2 { y + 1 } else { y }, m as u32, d as u32)
 }
 
 /// Value sent by the interface when generating the report.
@@ -129,6 +160,18 @@ pub fn iso_from_dash(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn today_is_a_day_first_date() {
+        let today = super::today_dash();
+        let parts: Vec<&str> = today.split('-').collect();
+        assert_eq!(parts.len(), 3, "{today}");
+        assert_eq!(parts[0].len(), 2, "{today}");
+        assert_eq!(parts[1].len(), 2, "{today}");
+        assert_eq!(parts[2].len(), 4, "{today}");
+        let year: i32 = parts[2].parse().unwrap();
+        assert!((2024..=2100).contains(&year), "{today}");
+    }
+
     use super::*;
 
     #[test]
