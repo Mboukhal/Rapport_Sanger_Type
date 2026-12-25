@@ -43,9 +43,10 @@ fn template_exposes_all_sanger_fields() {
         "variant_target_nm",
         "variant_target_c",
         "result_nm",
+        "result_note",
         "result_sample",
         "conclusion_c",
-        "conclusion_gene",
+        "conclusion_sample",
         "image_electrophorogram",
         "image_sequence",
         "image_primer",
@@ -114,7 +115,7 @@ fn fills_patient_and_analysis_values() {
         value("result_c", "68_69delAG"),
         value("result_sample", "sang du patient"),
         value("conclusion_c", "68_69delAG"),
-        value("conclusion_gene", "BRCA1"),
+        value("conclusion_sample", "sang du patient"),
     ];
     let built = build_report(&values).expect("filled report");
     let text = sanger::text_of(&built).expect("text extraction");
@@ -132,7 +133,54 @@ fn fills_patient_and_analysis_values() {
     assert!(text.contains("c.68_69delAG"));
     assert!(text.contains("Le Variant BRCA1 (NM_007294.4) :c. 68_69delAG"));
     assert!(text.contains("dans l’échantillon analysé sang du patient"));
-    assert!(text.contains("La mutation c68_69delAG du gène BRCA1"));
+    assert!(text.contains("La mutation c68_69delAG du gène BRCA1 sang du patient"));
+}
+
+#[test]
+fn empty_result_sample_does_not_fall_back_to_sample_type() {
+    // The interface leaves RÉSULTAT/CONCLUSION « échantillon » blank when the
+    // user does not type one; the PDF must match instead of printing the
+    // sample type in its place.
+    let values = vec![
+        value("sample_type", "Sang périphérique"),
+        value("variant_target_name", "BRCA1"),
+        value("variant_target_nm", "NM_007294.4"),
+        value("variant_target_c", "c.68_69delAG"),
+    ];
+    let built = build_report(&values).expect("filled report");
+    let text = sanger::text_of(&built).expect("text extraction");
+    assert!(text.contains("Sang périphérique"), "sample type stays in its own cell");
+    assert!(
+        !text.contains("dans l’échantillon analysé Sang périphérique"),
+        "result_sample must not be filled from sample_type"
+    );
+}
+
+#[test]
+fn result_and_conclusion_samples_are_independent() {
+    let values = vec![
+        value("variant_target_name", "BRCA1"),
+        value("result_sample", "plasma"),
+        value("conclusion_sample", "sérum"),
+    ];
+    let built = build_report(&values).expect("filled report");
+    let text = sanger::text_of(&built).expect("text extraction");
+    assert!(text.contains("dans l’échantillon analysé plasma"));
+    assert!(text.contains("du gène BRCA1 sérum dans le prélèvement analysée."));
+}
+
+#[test]
+fn result_note_sits_before_the_sample() {
+    let values = vec![
+        value("variant_target_name", "BRCA1"),
+        value("variant_target_nm", "NM_007294.4"),
+        value("variant_target_c", "c.68_69delAG"),
+        value("result_note", "pathogène"),
+        value("result_sample", "plasma"),
+    ];
+    let built = build_report(&values).expect("filled report");
+    let text = sanger::text_of(&built).expect("text extraction");
+    assert!(text.contains("pathogène détectée dans l’échantillon analysé plasma"));
 }
 
 #[test]

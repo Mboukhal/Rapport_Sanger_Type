@@ -276,12 +276,14 @@ function setLabel(id, value) {
   return true;
 }
 
-/** Writes a value into a RÉSULTAT/CONCLUSION input (the « du gène » field). */
+/** Writes a value into every RÉSULTAT/CONCLUSION input bound to this id. */
 function setInput(id, value) {
-  const input = document.querySelector(`input[data-field="${CSS.escape(id)}"]`);
-  if (!input) return false;
-  input.value = value;
-  resizeAnalysisInput(input);
+  const inputs = document.querySelectorAll(`input[data-field="${CSS.escape(id)}"]`);
+  if (inputs.length === 0) return false;
+  for (const input of inputs) {
+    input.value = value;
+    resizeAnalysisInput(input);
+  }
   return true;
 }
 
@@ -308,16 +310,19 @@ function seedDerivedFromTargets(container) {
         if (!label.dataset.value) setLabel(id, value);
         continue;
       }
-      const input = container.querySelector(`input[data-field="${CSS.escape(id)}"]`);
-      if (input && !input.value.trim()) input.value = value;
+      const inputs = container.querySelectorAll(`input[data-field="${CSS.escape(id)}"]`);
+      for (const input of inputs) {
+        if (!input.value.trim()) input.value = value;
+      }
     }
   }
 }
 
 /** Builds an inline input used by the PDF-like ANALYSE section. */
-function analysisInput(field, className = "") {
+function analysisInput(field, className = "", idSuffix = "") {
   const id = esc(field.id);
-  return `<input id="field-${id}" class="input analysis-input ${className}" type="text"
+  const domId = `field-${id}${idSuffix ? `-${idSuffix}` : ""}`;
+  return `<input id="${domId}" class="input analysis-input ${className}" type="text"
     value="${esc(field.value)}" data-field="${id}" placeholder="………"
     aria-label="${esc(field.label)}" title="${esc(field.label)}" autocomplete="off" />`;
 }
@@ -370,11 +375,11 @@ function fieldMarkup(field) {
 function analysisMarkup(group) {
   const fields = new Map(group.fields.map((field) => [field.id, field]));
   const used = new Set();
-  const input = (id, className = "") => {
+  const input = (id, className = "", idSuffix = "") => {
     const field = fields.get(id);
     if (!field) return "";
     used.add(id);
-    return analysisInput(field, className);
+    return analysisInput(field, className, idSuffix);
   };
   const derived = (id) => {
     const field = fields.get(id);
@@ -425,6 +430,7 @@ function analysisMarkup(group) {
           ${derived("result_nm")}
           <span class="analysis-text">) :c.</span>${derived("conclusion_c")}
         </span>
+        ${input("result_note")}
         <span class="analysis-text">détectée dans l’échantillon analysé</span>
         ${input("result_sample")}
       </p>
@@ -440,8 +446,8 @@ function analysisMarkup(group) {
         </span>
         <span class="analysis-part">
           <span class="analysis-text">du gène</span>
-          ${input("conclusion_gene")}
-          ${input("result_sample")}
+          ${derived("variant_target_name")}
+          ${input("conclusion_sample")}
         </span>
         <span class="analysis-text">dans le prélèvement analysée.</span>
       </p>

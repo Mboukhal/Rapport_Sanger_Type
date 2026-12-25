@@ -105,6 +105,7 @@ pub fn template_fields() -> Vec<Field> {
             "Variant(s) cible(s) — variant (ex. c.123A>G)",
         ),
         Field::text("result_nm", "Analyse", "Référence NM (RÉSULTAT)"),
+        Field::text("result_note", "Analyse", "Note (RÉSULTAT)"),
         Field::text(
             "result_sample",
             "Analyse",
@@ -115,7 +116,11 @@ pub fn template_fields() -> Vec<Field> {
             "Analyse",
             "Mutation c. (CONCLUSION, sans « c »)",
         ),
-        Field::text("conclusion_gene", "Analyse", "Gène (CONCLUSION)"),
+        Field::text(
+            "conclusion_sample",
+            "Analyse",
+            "Échantillon analysé (CONCLUSION)",
+        ),
         Field::image(
             "image_electrophorogram",
             "Illustrations",
@@ -568,6 +573,21 @@ fn draw_text(
     max_x: f32,
     text: &str,
 ) {
+    draw_text_colored(out, metrics, font, size, x, y, max_x, text, 0.0);
+}
+
+/// Same as [`draw_text`], with an explicit gray level (0 = black, 1 = white).
+fn draw_text_colored(
+    out: &mut Vec<u8>,
+    metrics: &FontMetrics,
+    font: &str,
+    size: f32,
+    x: f32,
+    y: f32,
+    max_x: f32,
+    text: &str,
+    gray: f32,
+) {
     let bytes = winansi(&line(text));
     if bytes.is_empty() {
         return;
@@ -575,7 +595,7 @@ fn draw_text(
     let (fitted_size, fitted) = fit_text(metrics, &bytes, size, (max_x - x).max(1.0));
     out.extend_from_slice(
         format!(
-            "BT\n/{} {:.2} Tf\n1 0 0 1 {:.2} {:.2} Tm\n0 g\n0 G\n(",
+            "BT\n/{} {:.2} Tf\n1 0 0 1 {:.2} {:.2} Tm\n{gray:.3} g\n{gray:.3} G\n(",
             font, fitted_size, x, y
         )
         .as_bytes(),
@@ -856,18 +876,23 @@ fn image_command(name: &str, slot: &ImageSlot, pixel_width: u32, pixel_height: u
     .into_bytes()
 }
 
-/// Draws the « x / n » page indicator, centred in the bottom margin.
+/// Draws the « x / n » page indicator, centred 0.2 cm lower than the template's
+/// bottom margin note, in gray.
 fn page_number_command(page: u32, total: u32) -> Vec<u8> {
     const PAGE_WIDTH: f32 = 595.32;
+    /// 0.2 cm in PDF points (1 pt = 1/72 in, 1 cm = 28.3465 pt).
+    const TENTH_CM: f32 = 5.67;
     // Below the template's HGVS note (baseline ~48), inside the bottom margin.
-    const BASELINE_Y: f32 = 22.0;
+    const BASELINE_Y: f32 = 22.0 - TENTH_CM;
     const SIZE: f32 = 9.0;
+    /// Mid gray, so the indicator recedes next to the black report text.
+    const GRAY: f32 = 0.5;
     let text = format!("{page} / {total}");
     let bytes = winansi(&text);
     let width = SANS_METRICS.width(&bytes, SIZE);
     let x = (PAGE_WIDTH - width) / 2.0;
     let mut out = Vec::new();
-    draw_text(
+    draw_text_colored(
         &mut out,
         &SANS_METRICS,
         SANS_FONT,
@@ -876,6 +901,7 @@ fn page_number_command(page: u32, total: u32) -> Vec<u8> {
         BASELINE_Y,
         PAGE_WIDTH - 40.0,
         &text,
+        GRAY,
     );
     out
 }
@@ -1211,25 +1237,26 @@ pub fn build(template: &[u8], values: &[FieldValue]) -> Result<Vec<u8>, String> 
     } else {
         strip_c_prefix(&target_c_value)
     };
-    let result_sample = {
-        let explicit = line(value(values, "result_sample"));
-        if explicit.is_empty() {
-            line(value(values, "sample_type"))
-        } else {
-            explicit
-        }
-    };
+    let result_sample = line(value(values, "result_sample"));
+    let result_note = line(value(values, "result_note"));
     if !result_variant.is_empty()
         || !result_nm.is_empty()
         || !result_c.is_empty()
+        || !result_note.is_empty()
         || !result_sample.is_empty()
     {
         remove_blocks(&mut work1, |block| (block.y - 225.29).abs() < 0.8);
+        let note_suffix = if result_note.is_empty() {
+            String::new()
+        } else {
+            format!(" {result_note}")
+        };
         let sentence = format!(
-            "Le Variant {} (NM_{}) :c. {} détectée dans l’échantillon analysé {}",
+            "Le Variant {} (NM_{}) :c. {}{} détectée dans l’échantillon analysé {}",
             or_placeholder(&result_variant, "…….."),
             or_placeholder(&result_nm, ".........."),
             or_placeholder(&result_c, "……… ……"),
+            note_suffix,
             or_placeholder(&result_sample, "…..…………"),
         );
         draw_text(
@@ -1253,13 +1280,20 @@ pub fn build(template: &[u8], values: &[FieldValue]) -> Result<Vec<u8>, String> 
             explicit
         }
     };
-    let conclusion_gene = line(value(values, "conclusion_gene"));
-    if !conclusion_c.is_empty() || !conclusion_gene.is_empty() {
+    let conclusion_gene = line(value(values, "variant_target_name"));
+    let conclusion_sample = line(value(values, "conclusion_sample"));
+    if !conclusion_c.is_empty() || !conclusion_gene.is_empty() || !conclusion_sample.is_empty() {
         remove_blocks(&mut work1, |block| (block.y - 159.62).abs() < 0.8);
+        let sample_suffix = if conclusion_sample.is_empty() {
+            String::new()
+        } else {
+            format!(" {conclusion_sample}")
+        };
         let sentence = format!(
-            "La mutation c{} du gène {} dans le prélèvement analysée.",
+            "La mutation c{} du gène {}{} dans le prélèvement analysée.",
             or_placeholder(&conclusion_c, "…….."),
             or_placeholder(&conclusion_gene, "…… ………………….."),
+            sample_suffix,
         );
         draw_text(
             &mut commands1,
